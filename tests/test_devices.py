@@ -13,6 +13,11 @@ from app.services.device_service import (
 client = TestClient(app)
 
 
+@pytest.fixture
+def device_repository() -> InMemoryDeviceRepository:
+    return InMemoryDeviceRepository()
+
+
 @pytest.fixture(autouse=True)
 def clear_devices() -> None:
     for device in client.get("/api/devices").json():
@@ -118,8 +123,10 @@ def test_repository_copies_devices_and_alerts() -> None:
     assert repository.list_alerts()[0].message == "Device offline"
 
 
-def test_service_rejects_duplicate_and_missing_devices() -> None:
-    repository = InMemoryDeviceRepository()
+def test_service_rejects_duplicate_and_missing_devices(
+    device_repository: InMemoryDeviceRepository,
+) -> None:
+    repository = device_repository
     service = DeviceService(repository)
     device = DeviceResponse(
         device_id="11111111-1111-1111-1111-111111111111",
@@ -140,16 +147,11 @@ def test_service_rejects_duplicate_and_missing_devices() -> None:
         service.update_status(missing_id, DeviceStatus.OFFLINE)
 
 
-def test_offline_alert_hook_only_runs_on_online_to_offline_transition(
-    monkeypatch: pytest.MonkeyPatch,
+def test_offline_transition_records_exactly_one_alert(
+    device_repository: InMemoryDeviceRepository,
 ) -> None:
-    repository = InMemoryDeviceRepository()
+    repository = device_repository
     service = DeviceService(repository)
-    offline_calls: list[object] = []
-    monkeypatch.setattr(
-        "app.services.device_service.create_offline_alert",
-        lambda repo, device_id: offline_calls.append(device_id),
-    )
 
     offline_device = service.register(
         DeviceCreate(
@@ -160,7 +162,7 @@ def test_offline_alert_hook_only_runs_on_online_to_offline_transition(
         )
     )
     service.update_status(offline_device.device_id, DeviceStatus.OFFLINE)
-    assert offline_calls == []
+    assert repository.list_alerts() == []
 
     online_device = service.register(
         DeviceCreate(
@@ -171,4 +173,8 @@ def test_offline_alert_hook_only_runs_on_online_to_offline_transition(
     )
     service.update_status(online_device.device_id, DeviceStatus.OFFLINE)
     service.update_status(online_device.device_id, DeviceStatus.OFFLINE)
-    assert offline_calls == [online_device.device_id]
+
+    alerts = repository.list_alerts()
+    assert len(alerts) == 1
+    assert alerts[0].device_id == online_device.device_id
+    assert alerts[0].message == "Device went offline"

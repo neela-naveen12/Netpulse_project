@@ -5,8 +5,10 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 from uuid import UUID
 
+from app.models import AlertResponse
+
 if TYPE_CHECKING:
-    from app.repositories.device_repository import InMemoryDeviceRepository
+    from app.repositories.device_repository import DeviceRepository
 
 logger = logging.getLogger(__name__)
 
@@ -22,7 +24,8 @@ def publish(event: DeviceEvent) -> None:
 
 
 def create_offline_alert(
-    repository: InMemoryDeviceRepository, device_id: UUID
+    repository: DeviceRepository, device_id: UUID
 ) -> None:
-    # TODO: Complete in Step 6.
-    pass
+    repository.save_alert(
+        AlertResponse(device_id=device_id, message="Device went offline")
+    )

@@ -1,6 +1,25 @@
+from typing import Protocol
 from uuid import UUID, uuid4
 
 from app.models import AlertResponse, DeviceCreate, DeviceResponse, DeviceStatus
+
+
+class DeviceRepository(Protocol):
+    def add_device(self, payload: DeviceCreate | DeviceResponse) -> DeviceResponse: ...
+
+    def list_devices(self) -> list[DeviceResponse]: ...
+
+    def get_device(self, device_id: UUID) -> DeviceResponse | None: ...
+
+    def update_status(
+        self, device_id: UUID, status: DeviceStatus
+    ) -> DeviceResponse | None: ...
+
+    def save_alert(self, alert: AlertResponse) -> AlertResponse: ...
+
+    def list_alerts(self) -> list[AlertResponse]: ...
+
+    def delete_device(self, device_id: UUID) -> DeviceResponse | None: ...
 
 
 class InMemoryDeviceRepository:

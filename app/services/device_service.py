@@ -2,21 +2,12 @@ from uuid import UUID, uuid4
 
 from app.events import DeviceEvent, create_offline_alert, publish
 from app.models import DeviceCreate, DeviceResponse, DeviceStatus
-from app.repositories.device_repository import InMemoryDeviceRepository
-
-
-class DeviceAlreadyExistsError(Exception):
-    def __init__(self, device_id: UUID) -> None:
-        super().__init__(f"Device {device_id} already exists")
-
-
-class DeviceNotFoundError(Exception):
-    def __init__(self, device_id: UUID) -> None:
-        super().__init__(f"Device {device_id} not found")
+from app.repositories.device_repository import DeviceRepository, InMemoryDeviceRepository
+from app.services.errors import DeviceAlreadyExistsError, DeviceNotFoundError
 
 
 class DeviceService:
-    def __init__(self, repository: InMemoryDeviceRepository) -> None:
+    def __init__(self, repository: DeviceRepository) -> None:
         self._repository = repository
 
     def register(self, payload: DeviceCreate | DeviceResponse) -> DeviceResponse:
