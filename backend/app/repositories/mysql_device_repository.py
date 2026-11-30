@@ -27,6 +27,7 @@ class MySqlDeviceRepository:
             device_type=domain_device.device_type.value,
             ip_address=str(domain_device.ip_address),
             status=domain_device.status.value,
+            location=domain_device.location,
         )
 
         try:
@@ -130,6 +131,7 @@ def _to_device_response(record: Device) -> DeviceResponse:
         device_type=record.device_type,
         ip_address=record.ip_address,
         status=record.status,
+        location=record.location,
     )
 
 

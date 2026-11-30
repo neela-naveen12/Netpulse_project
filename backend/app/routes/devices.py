@@ -13,7 +13,12 @@ from app.services.device_service import (
 router = APIRouter(prefix="/devices", tags=["devices"])
 
 
-@router.post("", response_model=DeviceResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "",
+    response_model=DeviceResponse,
+    status_code=status.HTTP_201_CREATED,
+    responses={409: {"description": "A device with this ID already exists"}},
+)
 def create_device(
     payload: DeviceCreate,
     service: DeviceService = Depends(get_device_service),
@@ -33,7 +38,11 @@ def list_devices(
     return service.list()
 
 
-@router.get("/{device_id}", response_model=DeviceResponse)
+@router.get(
+    "/{device_id}",
+    response_model=DeviceResponse,
+    responses={404: {"description": "Device not found"}},
+)
 def get_device(
     device_id: UUID, service: DeviceService = Depends(get_device_service)
 ) -> DeviceResponse:
@@ -43,7 +52,16 @@ def get_device(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
 
 
-@router.patch("/{device_id}", response_model=DeviceResponse)
+@router.patch(
+    "/{device_id}",
+    response_model=DeviceResponse,
+    include_in_schema=False,
+)
+@router.patch(
+    "/{device_id}/status",
+    response_model=DeviceResponse,
+    responses={404: {"description": "Device not found"}},
+)
 def update_device(
     device_id: UUID,
     payload: StatusUpdate,
@@ -55,7 +73,11 @@ def update_device(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
 
 
-@router.delete("/{device_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/{device_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={404: {"description": "Device not found"}},
+)
 def delete_device(
     device_id: UUID, service: DeviceService = Depends(get_device_service)
 ) -> Response:

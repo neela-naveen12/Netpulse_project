@@ -16,12 +16,16 @@ class Settings:
     db_user: str
     db_password: str
     database_url: str
+    mongodb_uri: str
+    mongodb_db_name: str
+    devices_collection: str
+    alerts_collection: str
 
 
 def get_settings() -> Settings:
     device_repository = os.getenv("DEVICE_REPOSITORY", "memory").lower()
-    if device_repository not in {"memory", "mysql"}:
-        raise ValueError("DEVICE_REPOSITORY must be 'memory' or 'mysql'")
+    if device_repository not in {"memory", "mysql", "mongo"}:
+        raise ValueError("DEVICE_REPOSITORY must be 'memory', 'mysql', or 'mongo'")
     host = os.getenv("DB_HOST", "localhost")
     port = int(os.getenv("DB_PORT", "3306"))
     name = os.getenv("DB_NAME", "netpulse")
@@ -40,6 +44,10 @@ def get_settings() -> Settings:
         db_user=user,
         db_password=password,
         database_url=database_url,
+        mongodb_uri=os.getenv("MONGODB_URI", "mongodb://localhost:27017"),
+        mongodb_db_name=os.getenv("MONGODB_DB_NAME", "netpulse_db"),
+        devices_collection=os.getenv("DEVICES_COLLECTION", "devices"),
+        alerts_collection=os.getenv("ALERTS_COLLECTION", "alerts"),
     )
 
 

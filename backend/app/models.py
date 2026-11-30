@@ -19,10 +19,25 @@ class DeviceStatus(str, Enum):
 
 
 class DeviceCreate(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "name": "RTR-101",
+                    "device_type": "router",
+                    "ip_address": "192.168.1.1",
+                    "status": "online",
+                    "location": "Server room",
+                }
+            ]
+        }
+    )
+
     name: str = Field(min_length=1)
     device_type: DeviceType
     ip_address: IPv4Address
     status: DeviceStatus = DeviceStatus.ONLINE
+    location: str | None = Field(default=None, max_length=255)
 
     @field_validator("ip_address", mode="before")
     @classmethod
@@ -37,6 +52,10 @@ class DeviceCreate(BaseModel):
 
 
 class StatusUpdate(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [{"status": "offline"}]}
+    )
+
     status: DeviceStatus
 
 
@@ -48,6 +67,7 @@ class DeviceResponse(BaseModel):
     device_type: DeviceType
     ip_address: IPv4Address
     status: DeviceStatus
+    location: str | None = Field(default=None, max_length=255)
 
 
 class AlertResponse(BaseModel):

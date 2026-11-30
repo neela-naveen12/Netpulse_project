@@ -1,7 +1,9 @@
+from __future__ import annotations
+
 from uuid import UUID, uuid4
 
 from app.events import DeviceEvent, create_offline_alert, publish
-from app.models import DeviceCreate, DeviceResponse, DeviceStatus
+from app.models import AlertResponse, DeviceCreate, DeviceResponse, DeviceStatus
 from app.repositories.device_repository import DeviceRepository, InMemoryDeviceRepository
 from app.services.errors import DeviceAlreadyExistsError, DeviceNotFoundError
 
@@ -25,6 +27,9 @@ class DeviceService:
 
     def list(self) -> list[DeviceResponse]:
         return self._repository.list_devices()
+
+    def list_alerts(self) -> list[AlertResponse]:
+        return self._repository.list_alerts()
 
     def get(self, device_id: UUID) -> DeviceResponse:
         device = self._repository.get_device(device_id)

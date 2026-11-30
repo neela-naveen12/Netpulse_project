@@ -3,6 +3,7 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 from app.models import AlertResponse, DeviceCreate, DeviceResponse, DeviceStatus
+from app.dependencies import get_device_service
 from app.repositories.device_repository import InMemoryDeviceRepository
 from app.services.device_service import (
     DeviceAlreadyExistsError,
@@ -123,7 +124,7 @@ def test_repository_copies_devices_and_alerts() -> None:
     assert repository.list_alerts()[0].message == "Device offline"
 
 
-def test_service_rejects_duplicate_and_missing_devices(
+def test_service_duplicate_id_raises_device_already_exists(
     device_repository: InMemoryDeviceRepository,
 ) -> None:
     repository = device_repository
@@ -140,6 +141,11 @@ def test_service_rejects_duplicate_and_missing_devices(
     with pytest.raises(DeviceAlreadyExistsError):
         service.register(device)
 
+
+def test_service_missing_id_raises_device_not_found(
+    device_repository: InMemoryDeviceRepository,
+) -> None:
+    service = DeviceService(device_repository)
     missing_id = "22222222-2222-2222-2222-222222222222"
     with pytest.raises(DeviceNotFoundError):
         service.get(missing_id)
@@ -147,11 +153,10 @@ def test_service_rejects_duplicate_and_missing_devices(
         service.update_status(missing_id, DeviceStatus.OFFLINE)
 
 
-def test_offline_transition_records_exactly_one_alert(
+def test_initially_offline_device_creates_no_alert(
     device_repository: InMemoryDeviceRepository,
 ) -> None:
-    repository = device_repository
-    service = DeviceService(repository)
+    service = DeviceService(device_repository)
 
     offline_device = service.register(
         DeviceCreate(
@@ -161,9 +166,13 @@ def test_offline_transition_records_exactly_one_alert(
             status=DeviceStatus.OFFLINE,
         )
     )
-    service.update_status(offline_device.device_id, DeviceStatus.OFFLINE)
-    assert repository.list_alerts() == []
+    assert device_repository.list_alerts() == []
 
+
+def test_online_to_offline_transition_creates_one_alert(
+    device_repository: InMemoryDeviceRepository,
+) -> None:
+    service = DeviceService(device_repository)
     online_device = service.register(
         DeviceCreate(
             name="Online router",
@@ -172,9 +181,71 @@ def test_offline_transition_records_exactly_one_alert(
         )
     )
     service.update_status(online_device.device_id, DeviceStatus.OFFLINE)
-    service.update_status(online_device.device_id, DeviceStatus.OFFLINE)
 
-    alerts = repository.list_alerts()
+    alerts = device_repository.list_alerts()
     assert len(alerts) == 1
     assert alerts[0].device_id == online_device.device_id
     assert alerts[0].message == "Device went offline"
+
+
+def test_repeated_offline_status_keeps_alert_count_at_one(
+    device_repository: InMemoryDeviceRepository,
+) -> None:
+    service = DeviceService(device_repository)
+    online_device = service.register(
+        DeviceCreate(
+            name="Online router",
+            device_type="router",
+            ip_address="192.168.1.3",
+        )
+    )
+
+    service.update_status(online_device.device_id, DeviceStatus.OFFLINE)
+    service.update_status(online_device.device_id, DeviceStatus.OFFLINE)
+
+    assert len(device_repository.list_alerts()) == 1
+
+
+def test_status_endpoint_and_alert_route() -> None:
+    repository = InMemoryDeviceRepository()
+    service = DeviceService(repository)
+    app.dependency_overrides[get_device_service] = lambda: service
+    try:
+        created = client.post(
+            "/api/devices",
+            json={
+                "name": "RTR-101",
+                "device_type": "router",
+                "ip_address": "192.168.1.101",
+            },
+        )
+        assert created.status_code == 201
+        device_id = created.json()["device_id"]
+
+        assert client.patch(
+            f"/api/devices/{device_id}/status", json={"status": "offline"}
+        ).status_code == 200
+        assert client.patch(
+            f"/api/devices/{device_id}/status", json={"status": "offline"}
+        ).status_code == 200
+
+        alerts = client.get("/api/alerts").json()
+        assert [alert["device_id"] for alert in alerts] == [device_id]
+    finally:
+        app.dependency_overrides.pop(get_device_service, None)
+
+
+def test_openapi_documents_six_api_operations_and_error_responses() -> None:
+    paths = app.openapi()["paths"]
+    api_operations = {
+        (path, method)
+        for path, operations in paths.items()
+        if path.startswith("/api/")
+        for method in operations
+    }
+
+    assert len(api_operations) == 6
+    assert ("/api/devices/{device_id}/status", "patch") in api_operations
+    assert ("/api/alerts", "get") in api_operations
+    assert "409" in paths["/api/devices"]["post"]["responses"]
+    assert "404" in paths["/api/devices/{device_id}"]["get"]["responses"]
