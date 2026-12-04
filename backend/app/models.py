@@ -16,6 +16,8 @@ class DeviceType(str, Enum):
 class DeviceStatus(str, Enum):
     ONLINE = "online"
     OFFLINE = "offline"
+    PROVISIONING = "provisioning"
+    DEPROVISIONED = "deprovisioned"
 
 
 class DeviceCreate(BaseModel):
